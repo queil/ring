@@ -20,6 +20,7 @@
     <Compile Include="Tests.Smoke.fs" />
     <Compile Include="Tests.Dotnet.fs" />
     <Compile Include="Tests.Proc.fs" />
+    <Compile Include="Tests.Job.fs" />
     <Compile Include="Tests.WorkspaceConfig.fs" />
     <Compile Include="Tests.LegacyConfig.fs" />
     <Compile Include="Tests.Mcp.fs" />

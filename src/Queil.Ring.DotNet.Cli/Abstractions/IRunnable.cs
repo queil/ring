@@ -14,6 +14,7 @@ public interface IRunnable
     Task RunAsync(CancellationToken token);
     Task TerminateAsync();
     Task WaitUntilStarted();
+    void DisableRecovery();
     event EventHandler OnHealthCheckCompleted;
     event EventHandler OnInitExecuted;
 }

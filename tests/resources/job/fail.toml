@@ -1,0 +1,10 @@
+[[dotnet]]
+id = "api"
+csproj = "../apps/webapp/webapp.csproj"
+urls = ["http://127.0.0.1:7124"]
+healthUrl = "http://127.0.0.1:7124/"
+
+[[job]]
+id = "tests"
+command = "dotnet"
+args = ["ring-test-no-such-command"]

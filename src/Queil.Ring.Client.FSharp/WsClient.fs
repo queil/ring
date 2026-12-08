@@ -81,6 +81,18 @@ module Patterns =
             Scope = MsgScope.Runnable id } -> Some id
         | _ -> None
 
+    let (|RunnableCompleted|_|) =
+        function
+        | { Type = M.RUNNABLE_COMPLETED
+            Scope = MsgScope.Runnable id } -> Some id
+        | _ -> None
+
+    let (|RunnableFailed|_|) =
+        function
+        | { Type = M.RUNNABLE_FAILED
+            Scope = MsgScope.Runnable id } -> Some id
+        | _ -> None
+
     let private WsSerializerOptions =
         let opts = JsonSerializerOptions()
         opts.Converters.Add(JsonStringEnumConverter())
@@ -145,6 +157,16 @@ module Patterns =
         static member destroyed(?expectedId) =
             function
             | RunnableDestroyed actualId when Runnable.idOrAny actualId expectedId -> true
+            | _ -> false
+
+        static member completed(?expectedId) =
+            function
+            | RunnableCompleted actualId when Runnable.idOrAny actualId expectedId -> true
+            | _ -> false
+
+        static member failed(?expectedId) =
+            function
+            | RunnableFailed actualId when Runnable.idOrAny actualId expectedId -> true
             | _ -> false
 
         static member byId expectedId =
@@ -229,6 +251,8 @@ type WsClient(options: ClientOptions) =
                                         | M.RUNNABLE_DESTROYED
                                         | M.RUNNABLE_INITIATED
                                         | M.RUNNABLE_RECOVERING
+                                        | M.RUNNABLE_COMPLETED
+                                        | M.RUNNABLE_FAILED
                                         | M.RUNNABLE_UNRECOVERABLE -> MsgScope.Runnable m.PayloadString
                                         | M.WORKSPACE_INFO_PUBLISH -> Workspace
                                         | M.SERVER_IDLE

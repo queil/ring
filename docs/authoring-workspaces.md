@@ -69,6 +69,29 @@ args = ["watch", "--project", "path/to/proj"]
   URLS = "https://localhost:8080"
 ```
 
+`proc` apps support `healthUrl` and `healthTimeout` - see [HTTP health checks](#http-health-checks).
+
+### Job
+
+A process that runs to completion, e.g. a test suite.
+
+```toml
+[[job]]
+id = "smoke-tests"
+command = "dotnet"
+args = ["test", "tests/Smoke.Tests", "--no-build"]
+```
+
+* Supports the same keys as `proc` except `healthUrl` and `healthTimeout`.
+* Starts once all the other apps in the workspace are healthy. Multiple jobs run in parallel.
+* Ring never health-checks or restarts a job. When it exits it is `COMPLETED` (exit code `0`) or `FAILED` (anything else).
+  The exit code is in the job's details.
+* To run it again, stop and start it (exclude and include).
+* Ring kills the job's process tree when it stops the job before the job exits. Processes the job leaves running after it exits are not
+  tracked - e.g. with `dotnet test` set `MSBUILDDISABLENODEREUSE = "1"` in `env`.
+
+See [running jobs once](#running-jobs-once-ci) for CI.
+
 ## Keys common to all apps
 
 * `id` (`string`) - the app identifier. Apps sharing an identifier are deduplicated -
@@ -80,6 +103,73 @@ args = ["watch", "--project", "path/to/proj"]
   declaring the app - which is also the default. Relative `path` and `csproj` resolve against `workingDir`.
 * `env` (table) - see [environment variables](#environment-variables)
 * `tasks` (table) - see [tasks](#tasks)
+
+`dotnet` and `proc` apps also support:
+
+* `healthUrl` (`string`) - see [HTTP health checks](#http-health-checks)
+* `healthTimeout` (`int`) - seconds the app has to become healthy after it starts. Only applies with `healthUrl`. Default: `60`
+
+## HTTP health checks
+
+By default Ring considers a `dotnet` or `proc` app healthy while its process is alive. With `healthUrl` the app is healthy
+only when the process is alive and `GET healthUrl` returns 2xx.
+
+```toml
+[[dotnet]]
+id = "api"
+csproj = "src/Orders.Api/Orders.Api.csproj"
+urls = ["http://127.0.0.1:5200"]
+healthUrl = "http://127.0.0.1:5200/health"
+healthTimeout = 120
+```
+
+* While the app is starting Ring probes every second. Failed probes don't count as failures until `healthTimeout` passes.
+* If the process exits, or the app isn't healthy within `healthTimeout`, the app is unhealthy and Ring restarts it.
+* Once healthy, Ring probes every 5 seconds and any non-2xx response makes the app unhealthy.
+
+## Running jobs once (CI)
+
+`ring run --once` runs the workspace until all its [jobs](#job) finish and then exits:
+
+```
+ring run -w smoke.toml --once
+```
+
+* Ring starts all apps and starts the jobs once the other apps are healthy.
+* Ring never restarts anything. If an app dies or isn't healthy within `healthTimeout`, Ring stops everything and exits with `3`.
+* When all jobs finish Ring stops all apps and exits with `0` if all jobs passed, or with the exit code of a failed job.
+* It doesn't listen on the websocket port (`--port` is ignored) so parallel runs don't clash.
+* A workspace without jobs exits with `3`.
+
+Example - start a stub and the API under test, then run smoke tests against them:
+
+```toml
+[[dotnet]]
+id = "stub"
+csproj = "test/Stub.Api/Stub.Api.csproj"
+urls = ["http://127.0.0.1:5100"]
+healthUrl = "http://127.0.0.1:5100/health"
+
+[[dotnet]]
+id = "api"
+csproj = "src/Orders.Api/Orders.Api.csproj"
+urls = ["http://127.0.0.1:5200"]
+healthUrl = "http://127.0.0.1:5200/health"
+
+[dotnet.env]
+  ASPNETCORE_ENVIRONMENT = "Development"
+
+[[job]]
+id = "tests"
+command = "dotnet"
+args = ["test", "src/Orders.Api.Tests", "--no-build", "--filter", "TestCategory=Smoke"]
+
+[job.env]
+  MSBUILDDISABLENODEREUSE = "1"
+```
+
+The same workspace works with `ring run` and the VS Code extension: the tests run once the apps are healthy and stay
+`COMPLETED`/`FAILED` while the apps keep running.
 
 ## Environment variables
 

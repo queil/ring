@@ -21,5 +21,6 @@ public interface IWorkspaceLauncher
     void PublishStatus(ServerState serverState);
     WorkspaceInfo GetCurrentInfo();
     Task<ExecuteTaskResult> ExecuteTaskAsync(RunnableTask task, CancellationToken token);
+    Task<int> RunJobsToCompletionAsync(CancellationToken token);
     event EventHandler OnInitiated;
 }

@@ -19,7 +19,7 @@ public class DotnetRunnable(
     GitClone gitClone)
     : ProcessRunnable<DotnetContext, DotnetConfig>(config, logger, sender)
 {
-    public override string UniqueId => Config.GetProjName();
+    public override string UniqueId => Config.UniqueId;
 
     protected override async Task<DotnetContext> InitAsync(CancellationToken token)
     {

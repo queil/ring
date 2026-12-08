@@ -9,8 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Abstractions;
 using Configuration;
+using Configuration.Runnables;
 using Dtos;
 using Infrastructure;
+using Infrastructure.Cli;
 using Logging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,6 +22,10 @@ using Tools;
 
 public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
 {
+    public const int AppFailureExitCode = 3;
+    private static readonly TimeSpan JobPollPeriod = TimeSpan.FromMilliseconds(250);
+    private readonly bool _noRecovery;
+    private int _pendingAdds;
     private readonly IConfigurator _configurator;
     private readonly Func<IRunnableConfig, IRunnable> _createRunnable;
     private readonly IWorkspaceInitHook _initHook;
@@ -41,8 +47,10 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
         IWorkspaceInitHook initHook,
         ISender sender,
         Func<ProcessRunner> newProcRunner,
-        IOptions<RingConfiguration> options)
+        IOptions<RingConfiguration> options,
+        BaseOptions cliOptions)
     {
+        _noRecovery = cliOptions is ConsoleOptions { Once: true };
         _configurator = configurator;
         _logger = logger;
         _createRunnable = createRunnable;
@@ -154,6 +162,37 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
 
     public void PublishStatus(ServerState serverState) => PublishStatusCore(serverState, true);
 
+    public async Task<int> RunJobsToCompletionAsync(CancellationToken token)
+    {
+        var jobIds = _configurator.Current.Where(x => x.Value is Job).Select(x => x.Key).ToHashSet();
+        using var _ = _logger.WithHostScope(LogEvent.TRACE);
+        if (jobIds.Count == 0)
+        {
+            _logger.LogError("The workspace has no jobs to run");
+            return AppFailureExitCode;
+        }
+
+        while (true)
+        {
+            await Task.Delay(JobPollPeriod, token);
+            var containers = _runnables.ToArray();
+
+            if (containers.FirstOrDefault(x => x.Value.Config is not Job && x.Value.Runnable.State == State.Dead) is
+                { Key: { } deadId })
+            {
+                _logger.LogError("{RunnableId} is dead", deadId);
+                return AppFailureExitCode;
+            }
+
+            var jobs = containers.Where(x => jobIds.Contains(x.Key)).Select(x => x.Value.Runnable).ToArray();
+            if (jobs.Length < jobIds.Count || !jobs.All(j => j.State is State.Completed or State.Failed)) continue;
+
+            var exitCodes = jobs.Select(j => j.Details.TryGetValue(DetailsKeys.ExitCode, out var c) ? (int)c : -1)
+                .ToArray();
+            return exitCodes.FirstOrDefault(c => c != 0);
+        }
+    }
+
     public WorkspaceInfo GetCurrentInfo() => CurrentInfo;
 
     public async Task WaitUntilStoppedAsync(CancellationToken token)
@@ -232,6 +271,8 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
                     { State: State.Dead } => RunnableState.DEAD,
                     { State: State.Recovering } => RunnableState.RECOVERING,
                     { State: State.Pending } => RunnableState.STARTED,
+                    { State: State.Completed } => RunnableState.COMPLETED,
+                    { State: State.Failed } => RunnableState.FAILED,
                     _ => RunnableState.ZERO
                 }
                 : RunnableState.ZERO;
@@ -257,17 +298,28 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
         bool waitUntilStarted = false, CancellationToken token = default)
     {
         if (_runnables.ContainsKey(id)) return;
-        var container = await RunnableContainer.CreateAsync(cfg, _createRunnable, delay, token);
+        RunnableContainer container;
+        Interlocked.Increment(ref _pendingAdds);
+        try
+        {
+            container = await RunnableContainer.CreateAsync(cfg, _createRunnable, delay, token);
 
-        container.Runnable.OnHealthCheckCompleted += OnPublishStatus;
-        container.Runnable.OnInitExecuted += OnRunnableInitExecuted;
+            container.Runnable.OnHealthCheckCompleted += OnPublishStatus;
+            container.Runnable.OnInitExecuted += OnRunnableInitExecuted;
+            if (_noRecovery) container.Runnable.DisableRecovery();
 
-        _runnables.TryAdd(id, container);
+            _runnables.TryAdd(id, container);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _pendingAdds);
+        }
 
         try
         {
             await container.ConfigureAsync();
-            if (start) container.Start();
+            if (start && cfg is Job) container.StartWhen(WaitUntilAppsHealthyAsync);
+            else if (start) container.Start();
             if (waitUntilStarted)
             {
                 await container.Runnable.WaitUntilStarted();
@@ -281,6 +333,13 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
         {
             _logger.LogTrace("Startup interrupted");
         }
+    }
+
+    private async Task WaitUntilAppsHealthyAsync(CancellationToken token)
+    {
+        while (Volatile.Read(ref _pendingAdds) > 0 ||
+               _runnables.Values.Any(x => x.Config is not Job && x.Runnable.State != State.Healthy))
+            await Task.Delay(JobPollPeriod, token);
     }
 
     private async Task<bool> RemoveAsync(string key)
@@ -323,8 +382,10 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
     {
         var state = serverState == ServerState.IDLE ? WorkspaceState.NONE :
             _runnables.IsEmpty ? WorkspaceState.IDLE :
-            _runnables.Values.Select(x => x.Runnable)
-                .All(r => r.State is State.ProbingHealth or State.Healthy) ? WorkspaceState.HEALTHY :
+            _runnables.Values
+                .All(x => x.Config is Job
+                    ? x.Runnable.State != State.Failed
+                    : x.Runnable.State is State.ProbingHealth or State.Healthy) ? WorkspaceState.HEALTHY :
             WorkspaceState.DEGRADED;
 
         if (!force && state == CurrentStatus) return;

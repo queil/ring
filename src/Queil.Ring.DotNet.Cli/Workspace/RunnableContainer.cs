@@ -11,18 +11,18 @@ using Tools;
 internal sealed class RunnableContainer : IAsyncDisposable
 {
     private readonly CancellationTokenSource _aggregateCts;
-    private readonly IRunnableConfig _config;
     private readonly CancellationTokenSource _cts = new();
 
     private RunnableContainer(IRunnable runnable, IRunnableConfig config,
         CancellationToken token)
     {
-        _config = config;
+        Config = config;
         Runnable = runnable;
         _aggregateCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, token);
     }
 
     public IRunnable Runnable { get; }
+    public IRunnableConfig Config { get; }
     private Task? Task { get; set; }
 
     public async ValueTask DisposeAsync()
@@ -53,6 +53,25 @@ internal sealed class RunnableContainer : IAsyncDisposable
         Task = Runnable.RunAsync(_aggregateCts.Token);
     }
 
+    public void StartWhen(Func<CancellationToken, Task> precondition)
+    {
+        Task = StartWhenAsync();
+
+        async Task StartWhenAsync()
+        {
+            try
+            {
+                await precondition(_aggregateCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            await Runnable.RunAsync(_aggregateCts.Token);
+        }
+    }
+
     private async Task CancelAsync()
     {
         await _cts.CancelAsync();
@@ -62,7 +81,7 @@ internal sealed class RunnableContainer : IAsyncDisposable
 
     public (Func<ProcessRunner, CancellationToken, Task<ExecuteTaskResult>>, bool bringDown) PrepareTask(string taskId)
     {
-        if (_config.Tasks.TryGetValue(taskId, out var taskDefinition))
+        if (Config.Tasks.TryGetValue(taskId, out var taskDefinition))
             return (async (runner, token) =>
             {
                 var workDir =

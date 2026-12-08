@@ -101,7 +101,7 @@ public static class RunProcess
                 if (!tcs.TrySetCanceled()) return;
                 try
                 {
-                    p.Kill();
+                    p.Kill(entireProcessTree: true);
                 }
                 catch (Exception ex)
                 {
