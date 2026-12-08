@@ -23,19 +23,27 @@ module Types =
 module Dotnet =
     open Types
 
-    let createProc name workingDir args env =
+    let private createProcCore name workingDir args env =
         Process.setEnableProcessTracing true
 
         RawCommand(name, Arguments.OfArgs args)
         |> CreateProcess.fromCommand
         |> CreateProcess.withWorkingDirectory workingDir
-        |> CreateProcess.ensureExitCode
         |> fun cmd ->
             env
             |> Seq.fold (fun cmd (k, v) -> cmd |> CreateProcess.setEnvironmentVariable k v) cmd
 
+    let createProc name workingDir args env =
+        createProcCore name workingDir args env |> CreateProcess.ensureExitCode
+
     let proc name workingDir args env =
         createProc name workingDir args env |> Proc.start
+
+    let procExitCode name workingDir args env =
+        task {
+            let! result = createProcCore name workingDir args env |> Proc.start
+            return result.ExitCode
+        }
 
     let procWithResult name workingDir args env =
         task {

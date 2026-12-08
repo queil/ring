@@ -23,6 +23,7 @@ module RingControl =
             | Some _ -> dotnetFunc "dotnet" options.WorkingDir ("ring" :: args)
 
         let execResult = execCore Dotnet.procWithResult
+        let execExitCode = execCore Dotnet.procExitCode
         let exec = execCore Dotnet.proc
 
         let client =
@@ -75,6 +76,9 @@ module RingControl =
                         |> Option.foldBack (fun path args -> "-w" :: path :: args) workspacePath
 
                     Some(exec ("run" :: args) options.Env)
+
+        member _.RunOnce(workspacePath: string) =
+            execExitCode [ "run"; "--no-logo"; "--once"; "-w"; workspacePath ] options.Env
 
         member _.Client = client
 

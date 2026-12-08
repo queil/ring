@@ -33,6 +33,12 @@ public interface IUseCsProjFile : IUseWorkingDir
     string Configuration { get; }
 }
 
+public interface IHttpHealthCheck
+{
+    string? HealthUrl { get; }
+    int HealthTimeout { get; }
+}
+
 public interface IUseWorkingDir
 {
     string? WorkingDir { get; set; }

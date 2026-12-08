@@ -23,7 +23,7 @@ public static class ProcessExtensions
         try
         {
             var process = Process.GetProcessById(processId);
-            process.Kill();
+            process.Kill(entireProcessTree: true);
         }
         catch (Exception ex)
         {

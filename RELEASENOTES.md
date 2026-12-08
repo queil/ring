@@ -1,5 +1,15 @@
 # Release notes
 
+## 7.1.0
+
+* add: `job` runnable - a process that runs once the other apps are healthy and is never restarted
+* add: `ring run --once` - runs the workspace until all jobs finish and exits with their result (`3` if an app dies or never becomes healthy)
+* add: `healthUrl` and `healthTimeout` for `dotnet` and `proc` apps - HTTP health checks
+* add: `COMPLETED` and `FAILED` runnable states, `RUNNABLE_COMPLETED` and `RUNNABLE_FAILED` messages
+* fix: stopping an app kills its whole process tree
+* fix: `dotnet` apps report their `id` (instead of the csproj name) in logs and events
+* fix: a restarted app stopped being health-checked
+
 ## 7.0.0
 
 * BREAKING: removed the `netexe`, `iisexpress` and `iisxcore` runnables

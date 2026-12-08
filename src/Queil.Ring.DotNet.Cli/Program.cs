@@ -40,6 +40,7 @@ try
 {
     var options = CliParser.GetOptions(args, originalWorkingDir);
     var isMcp = options is ServeOptions { Mcp: true };
+    var isOnce = options is ConsoleOptions { Once: true };
 
     if (isMcp) Console.SetOut(TextWriter.Null);
 
@@ -173,7 +174,7 @@ try
     builder.WebHost.SuppressStatusMessages(true);
 
     var app = builder.Build();
-    app.Urls.Add($"http://0.0.0.0:{app.Configuration.GetValue<int>("ring:port")}");
+    app.Urls.Add(isOnce ? "http://127.0.0.1:0" : $"http://0.0.0.0:{app.Configuration.GetValue<int>("ring:port")}");
 
     if (!isMcp)
     {
@@ -187,7 +188,7 @@ try
 
     using (logger.WithHostScope(LogEvent.INIT))
     {
-        if (options is ServeOptions { Port: var port }) logger.LogInformation("Listening on port {Port}", port);
+        if (options is ServeOptions { Port: var port } && !isOnce) logger.LogInformation("Listening on port {Port}", port);
     }
 
     app.UseWebSockets();
@@ -204,7 +205,35 @@ try
         });
     }
 
-    if (!isMcp)
+    if (isOnce && options is ConsoleOptions { WorkspacePath: { } onceWorkspacePath })
+    {
+        app.Lifetime.ApplicationStarted.Register(async () =>
+        {
+            var ct = app.Lifetime.ApplicationStopping;
+            try
+            {
+                var server = app.Services.GetRequiredService<IServer>();
+                await server.LoadAsync(onceWorkspacePath, ct);
+                await server.StartAsync(ct);
+                Environment.ExitCode = await app.Services.GetRequiredService<IWorkspaceLauncher>()
+                    .RunJobsToCompletionAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                Environment.ExitCode = 130;
+            }
+            catch (Exception ex)
+            {
+                logger.LogCritical(ex, "Workspace run failed");
+                Environment.ExitCode = WorkspaceLauncher.AppFailureExitCode;
+            }
+            finally
+            {
+                app.Lifetime.StopApplication();
+            }
+        });
+    }
+    else if (!isMcp)
     {
         app.Lifetime.ApplicationStarted.Register(async () =>
             await app.Services.GetRequiredService<ConsoleClient>().StartAsync(app.Lifetime.ApplicationStopping)

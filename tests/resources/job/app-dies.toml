@@ -1,0 +1,10 @@
+[[proc]]
+id = "api"
+command = "dotnet"
+args = ["--version"]
+healthUrl = "http://127.0.0.1:7125/"
+
+[[job]]
+id = "tests"
+command = "dotnet"
+args = ["--version"]

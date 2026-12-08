@@ -8,5 +8,7 @@ public enum RunnableState
     HEALTH_CHECK = 3,
     HEALTHY = 4,
     DEAD = 5,
-    RECOVERING = 6
+    RECOVERING = 6,
+    COMPLETED = 7,
+    FAILED = 8
 }

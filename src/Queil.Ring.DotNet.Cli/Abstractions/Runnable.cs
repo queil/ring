@@ -16,7 +16,7 @@ using Protocol;
 using Stateless;
 
 [DebuggerDisplay("{UniqueId}")]
-public abstract class Runnable<TContext, TConfig> : IRunnable
+public abstract class Runnable<TContext, TConfig> : IRunnable, IRecoverable
     where TConfig : IRunnableConfig
 {
     private readonly Dictionary<string, object> _details = [];
@@ -26,6 +26,8 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
     private TContext? _context;
     private Task _destroyTask = Task.CompletedTask;
     private Task _stopTask = Task.CompletedTask;
+    private bool _noRecovery;
+    private readonly Stopwatch _sinceStarted = new();
 
     protected Runnable(TConfig config, ILogger<Runnable<TContext, TConfig>> logger, ISender sender)
     {
@@ -36,12 +38,16 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
     }
 
     protected virtual TimeSpan HealthCheckPeriod { get; } = TimeSpan.FromSeconds(5);
+    protected virtual TimeSpan StartupHealthCheckPeriod => HealthCheckPeriod;
+    protected bool HasBeenHealthy { get; private set; }
+    protected TimeSpan SinceStarted => _sinceStarted.Elapsed;
     protected virtual int MaxConsecutiveFailuresUntilDead => 2;
     protected virtual int MaxTotalFailuresUntilDead => 3;
     public TConfig Config { get; }
     public abstract string UniqueId { get; }
     public State State => _fsm.State;
     public Task WaitUntilStarted() => _runnableStarted.Task;
+    public void DisableRecovery() => _noRecovery = true;
     public event EventHandler? OnHealthCheckCompleted;
     public event EventHandler? OnInitExecuted;
     public IReadOnlyDictionary<string, object> Details => _details;
@@ -113,6 +119,7 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
                     await QueueHealthCheckAsync(token);
                 })
             .OnEntryFromAsync(Trigger.InitFailure, () => QueueHealthCheckAsync(token))
+            .OnEntryFromAsync(Trigger.HcStarting, () => QueueHealthCheckAsync(token))
             .Permit(Trigger.HealthLoop, State.ProbingHealth)
             .Permit(Trigger.Stop, State.Idle);
 
@@ -124,6 +131,7 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
                     var healthResult = await CheckHealthCoreAsync(_context!, token);
                     await _fsm.FireAsync(healthResult switch
                     {
+                        HealthStatus.Starting => Trigger.HcStarting,
                         HealthStatus.Dead => Trigger.HcDead,
                         HealthStatus.Unhealthy => Trigger.HcUnhealthy,
                         HealthStatus.Ok => Trigger.HcOk,
@@ -133,6 +141,7 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
                     OnHealthCheckCompleted?.Invoke(this, EventArgs.Empty);
                 })
             .Permit(Trigger.HcOk, State.Healthy)
+            .Permit(Trigger.HcStarting, State.Pending)
             .Permit(Trigger.HcDead, State.Dead)
             .Permit(Trigger.HcUnhealthy, State.Recovering)
             .Permit(Trigger.Stop, State.Idle)
@@ -141,6 +150,7 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
         _fsm.Configure(State.Healthy)
             .OnEntryFromAsync(Trigger.HcOk, async () =>
             {
+                HasBeenHealthy = true;
                 await Sender.EnqueueAsync(Message.RunnableHealthy(UniqueId), token);
                 await QueueHealthCheckAsync(token);
             })
@@ -176,7 +186,7 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
             try
             {
                 if (t.IsCancellationRequested) return;
-                var delay = Task.Delay(HealthCheckPeriod, t);
+                var delay = Task.Delay(HasBeenHealthy ? HealthCheckPeriod : StartupHealthCheckPeriod, t);
                 await delay.ConfigureAwait(false);
                 delay.Dispose();
                 if (t.IsCancellationRequested) return;
@@ -221,11 +231,13 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
     {
         using var _ = _logger.BeginScope(Scope.Event(LogEvent.START));
         _logger.LogDebug(LogEventStatus.PENDING);
+        HasBeenHealthy = false;
+        _sinceStarted.Restart();
         await StartAsync(ctx, token);
         _logger.LogContextDebug(ctx!);
         _logger.LogInformation(LogEventStatus.OK);
         await Sender.EnqueueAsync(Message.RunnableStarted(UniqueId), token);
-        _runnableStarted.SetResult();
+        _runnableStarted.TrySetResult();
     }
 
     private async Task<HealthStatus> CheckHealthCoreAsync(TContext ctx, CancellationToken token)
@@ -259,6 +271,9 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
                     break;
                 case HealthStatus.Ignore:
                     break;
+                case HealthStatus.Starting:
+                    _logger.LogDebug("STARTING");
+                    break;
                 case HealthStatus.Dead:
                     _logger.LogError("DEAD");
                     break;
@@ -266,6 +281,8 @@ public abstract class Runnable<TContext, TConfig> : IRunnable
                     throw new NotSupportedException($"Status '{result}' is not supported.");
             }
 
+            if (result == HealthStatus.Starting) return result;
+            if (_noRecovery && result == HealthStatus.Unhealthy) return HealthStatus.Dead;
             if (ctx is not ITrackRetries t) return result;
 
             if (result == HealthStatus.Ok)
@@ -359,7 +376,9 @@ public enum State
     ProbingHealth,
     Healthy,
     Recovering,
-    Dead
+    Dead,
+    Completed,
+    Failed
 }
 
 public enum Trigger
@@ -374,5 +393,6 @@ public enum Trigger
     HealthLoop,
     HcUnhealthy,
     HcOk,
+    HcStarting,
     HcDead
 }

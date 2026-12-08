@@ -17,13 +17,15 @@ public class WorkspaceConfig : IWorkspaceConfig
     public List<Dotnet> Dotnet { get; } = [];
     public List<DockerCompose> Dockercompose { get; } = [];
     public List<Kustomize> Kustomize { get; } = [];
+    public List<Job> Job { get; } = [];
     public List<string> Imports { get; } = [];
     public List<WorkspaceConfig> Import { get; } = [];
 
     public IEnumerable<IRunnableConfig> All =>
         Proc.Union<IRunnableConfig>(Dotnet)
             .Union(Dockercompose)
-            .Union(Kustomize);
+            .Union(Kustomize)
+            .Union(Job);
 
     public HashSet<string> DeclaredPaths { get; set; } = [];
     public string UniqueId => string.IsNullOrWhiteSpace(Path) ? "" : System.IO.Path.GetFullPath(Path);

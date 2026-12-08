@@ -71,6 +71,8 @@ ring run -w .\path\to\your\workspace.toml -d
 # CLI commands
 
 * `run` - runs a specified workspace in a stand-alone mode.
+  With `--once` it runs the workspace until all its jobs finish, then exits with their result - for CI.
+  See [running jobs once](https://queil.github.io/ring/authoring-workspaces/#running-jobs-once-ci).
 * `headless` - starts and awaits clients (VS Code / VS extension) connections. Once connected a client can load a
   workspace and interact with it.
 * `clone` - loads a workspace and clones configured repos for each runnable. The runnables must have the `sshRepoUrl`

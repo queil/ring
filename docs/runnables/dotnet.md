@@ -25,6 +25,10 @@ Ring clones into `git.clonePath` (default `$HOME/.ring/repos`, see [configuratio
 
 * `configuration` (optional `string`) - the build configuration to build and run. Default: `Debug`
 
+* `healthUrl` (optional `string`) - see [health check](#health-check)
+
+* `healthTimeout` (optional `int`) - seconds the app has to become healthy after it starts. Only applies with `healthUrl`. Default: `60`
+
 Plus the keys common to all apps: `id`, `friendlyName`, `tags`, `workingDir`, `env`, `tasks` -
 see [authoring workspaces](../authoring-workspaces.md).
 
@@ -48,4 +52,7 @@ Nothing else is set for you - if your app needs `ASPNETCORE_ENVIRONMENT`, set it
 
 ## Health check
 
-Ring does a simple *"is the process alive"* check.
+Without `healthUrl` Ring does a simple *"is the process alive"* check.
+
+With `healthUrl` the app is healthy only when the process is alive and `GET healthUrl` returns 2xx.
+See [HTTP health checks](../authoring-workspaces.md#http-health-checks).

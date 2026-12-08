@@ -17,3 +17,8 @@ public interface IRunnable
     event EventHandler OnHealthCheckCompleted;
     event EventHandler OnInitExecuted;
 }
+
+public interface IRecoverable
+{
+    void DisableRecovery();
+}
