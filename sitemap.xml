@@ -2,47 +2,34 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://queil.github.io/ring/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/authoring-workspaces/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/configuration/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/known-issues/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/use-cases/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/dotnet-cli/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
-         <loc>https://queil.github.io/ring/runnables/aspnetcore/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
-    </url>
-    <url>
-         <loc>https://queil.github.io/ring/runnables/iisexpress/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <loc>https://queil.github.io/ring/runnables/dotnet/</loc>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://queil.github.io/ring/runnables/kustomize/</loc>
-         <lastmod>2024-01-14</lastmod>
-         <changefreq>daily</changefreq>
+         <lastmod>2026-12-08</lastmod>
     </url>
 </urlset>
