@@ -40,10 +40,6 @@ public class JobRunnable : IRunnable
     public event EventHandler? OnInitExecuted;
     public Task WaitUntilStarted() => _started.Task;
 
-    public void DisableRecovery()
-    {
-    }
-
     public async Task ConfigureAsync(CancellationToken token)
     {
         using var _ = _logger.BeginScope(this.ToScope());

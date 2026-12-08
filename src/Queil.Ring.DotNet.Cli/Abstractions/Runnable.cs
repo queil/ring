@@ -16,7 +16,7 @@ using Protocol;
 using Stateless;
 
 [DebuggerDisplay("{UniqueId}")]
-public abstract class Runnable<TContext, TConfig> : IRunnable
+public abstract class Runnable<TContext, TConfig> : IRunnable, IRecoverable
     where TConfig : IRunnableConfig
 {
     private readonly Dictionary<string, object> _details = [];

@@ -306,7 +306,7 @@ public sealed class WorkspaceLauncher : IWorkspaceLauncher, IDisposable
 
             container.Runnable.OnHealthCheckCompleted += OnPublishStatus;
             container.Runnable.OnInitExecuted += OnRunnableInitExecuted;
-            if (_noRecovery) container.Runnable.DisableRecovery();
+            if (_noRecovery && container.Runnable is IRecoverable r) r.DisableRecovery();
 
             _runnables.TryAdd(id, container);
         }
