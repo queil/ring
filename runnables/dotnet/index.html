@@ -727,6 +727,12 @@ Ring clones into <code>git.clonePath</code> (default <code>$HOME/.ring/repos</co
 <li>
 <p><code>configuration</code> (optional <code>string</code>) - the build configuration to build and run. Default: <code>Debug</code></p>
 </li>
+<li>
+<p><code>healthUrl</code> (optional <code>string</code>) - see <a href="#health-check">health check</a></p>
+</li>
+<li>
+<p><code>healthTimeout</code> (optional <code>int</code>) - seconds the app has to become healthy after it starts. Only applies with <code>healthUrl</code>. Default: <code>60</code></p>
+</li>
 </ul>
 <p>Plus the keys common to all apps: <code>id</code>, <code>friendlyName</code>, <code>tags</code>, <code>workingDir</code>, <code>env</code>, <code>tasks</code> -
 see <a href="../../authoring-workspaces/">authoring workspaces</a>.</p>
@@ -744,7 +750,9 @@ are executed using <code>dotnet exec</code>.</p>
 </ul>
 <p>Nothing else is set for you - if your app needs <code>ASPNETCORE_ENVIRONMENT</code>, set it in <code>env</code>.</p>
 <h2 id="health-check">Health check</h2>
-<p>Ring does a simple <em>"is the process alive"</em> check.</p>
+<p>Without <code>healthUrl</code> Ring does a simple <em>"is the process alive"</em> check.</p>
+<p>With <code>healthUrl</code> the app is healthy only when the process is alive and <code>GET healthUrl</code> returns 2xx.
+See <a href="../../authoring-workspaces/#http-health-checks">HTTP health checks</a>.</p>
 
 
 

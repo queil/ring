@@ -411,6 +411,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Job
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -421,6 +432,28 @@
     <span class="md-ellipsis">
       
         Keys common to all apps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#http-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP health checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-jobs-once-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running jobs once (CI)
       
     </span>
   </a>
@@ -800,6 +833,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#job" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Job
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -810,6 +854,28 @@
     <span class="md-ellipsis">
       
         Keys common to all apps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#http-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HTTP health checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-jobs-once-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running jobs once (CI)
       
     </span>
   </a>
@@ -964,6 +1030,24 @@
 <span class="k">[proc.env]</span>
 <span class="w">  </span><span class="n">URLS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://localhost:8080"</span>
 </code></pre></div>
+<p><code>proc</code> apps support <code>healthUrl</code> and <code>healthTimeout</code> - see <a href="#http-health-checks">HTTP health checks</a>.</p>
+<h3 id="job">Job</h3>
+<p>A process that runs to completion, e.g. a test suite.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[[job]]</span>
+<span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"smoke-tests"</span>
+<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dotnet"</span>
+<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"test"</span><span class="p">,</span><span class="w"> </span><span class="s2">"tests/Smoke.Tests"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--no-build"</span><span class="p">]</span>
+</code></pre></div>
+<ul>
+<li>Supports the same keys as <code>proc</code> except <code>healthUrl</code> and <code>healthTimeout</code>.</li>
+<li>Starts once all the other apps in the workspace are healthy. Multiple jobs run in parallel.</li>
+<li>Ring never health-checks or restarts a job. When it exits it is <code>COMPLETED</code> (exit code <code>0</code>) or <code>FAILED</code> (anything else).
+  The exit code is in the job's details.</li>
+<li>To run it again, stop and start it (exclude and include).</li>
+<li>Ring kills the job's process tree when it stops the job before the job exits. Processes the job leaves running after it exits are not
+  tracked - e.g. with <code>dotnet test</code> set <code>MSBUILDDISABLENODEREUSE = "1"</code> in <code>env</code>.</li>
+</ul>
+<p>See <a href="#running-jobs-once-ci">running jobs once</a> for CI.</p>
 <h2 id="keys-common-to-all-apps">Keys common to all apps</h2>
 <ul>
 <li><code>id</code> (<code>string</code>) - the app identifier. Apps sharing an identifier are deduplicated -
@@ -976,6 +1060,63 @@
 <li><code>env</code> (table) - see <a href="#environment-variables">environment variables</a></li>
 <li><code>tasks</code> (table) - see <a href="#tasks">tasks</a></li>
 </ul>
+<p><code>dotnet</code> and <code>proc</code> apps also support:</p>
+<ul>
+<li><code>healthUrl</code> (<code>string</code>) - see <a href="#http-health-checks">HTTP health checks</a></li>
+<li><code>healthTimeout</code> (<code>int</code>) - seconds the app has to become healthy after it starts. Only applies with <code>healthUrl</code>. Default: <code>60</code></li>
+</ul>
+<h2 id="http-health-checks">HTTP health checks</h2>
+<p>By default Ring considers a <code>dotnet</code> or <code>proc</code> app healthy while its process is alive. With <code>healthUrl</code> the app is healthy
+only when the process is alive and <code>GET healthUrl</code> returns 2xx.</p>
+<div class="highlight"><pre><span></span><code><span class="k">[[dotnet]]</span>
+<span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"api"</span>
+<span class="n">csproj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"src/Orders.Api/Orders.Api.csproj"</span>
+<span class="n">urls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"http://127.0.0.1:5200"</span><span class="p">]</span>
+<span class="n">healthUrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"http://127.0.0.1:5200/health"</span>
+<span class="n">healthTimeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">120</span>
+</code></pre></div>
+<ul>
+<li>While the app is starting Ring probes every second. Failed probes don't count as failures until <code>healthTimeout</code> passes.</li>
+<li>If the process exits, or the app isn't healthy within <code>healthTimeout</code>, the app is unhealthy and Ring restarts it.</li>
+<li>Once healthy, Ring probes every 5 seconds and any non-2xx response makes the app unhealthy.</li>
+</ul>
+<h2 id="running-jobs-once-ci">Running jobs once (CI)</h2>
+<p><code>ring run --once</code> runs the workspace until all its <a href="#job">jobs</a> finish and then exits:</p>
+<div class="highlight"><pre><span></span><code>ring run -w smoke.toml --once
+</code></pre></div>
+<ul>
+<li>Ring starts all apps and starts the jobs once the other apps are healthy.</li>
+<li>Ring never restarts anything. If an app dies or isn't healthy within <code>healthTimeout</code>, Ring stops everything and exits with <code>3</code>.</li>
+<li>When all jobs finish Ring stops all apps and exits with <code>0</code> if all jobs passed, or with the exit code of a failed job.</li>
+<li>It doesn't listen on the websocket port (<code>--port</code> is ignored) so parallel runs don't clash.</li>
+<li>A workspace without jobs exits with <code>3</code>.</li>
+</ul>
+<p>Example - start a stub and the API under test, then run smoke tests against them:</p>
+<div class="highlight"><pre><span></span><code><span class="k">[[dotnet]]</span>
+<span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"stub"</span>
+<span class="n">csproj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test/Stub.Api/Stub.Api.csproj"</span>
+<span class="n">urls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"http://127.0.0.1:5100"</span><span class="p">]</span>
+<span class="n">healthUrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"http://127.0.0.1:5100/health"</span>
+
+<span class="k">[[dotnet]]</span>
+<span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"api"</span>
+<span class="n">csproj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"src/Orders.Api/Orders.Api.csproj"</span>
+<span class="n">urls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"http://127.0.0.1:5200"</span><span class="p">]</span>
+<span class="n">healthUrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"http://127.0.0.1:5200/health"</span>
+
+<span class="k">[dotnet.env]</span>
+<span class="w">  </span><span class="n">ASPNETCORE_ENVIRONMENT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Development"</span>
+
+<span class="k">[[job]]</span>
+<span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"tests"</span>
+<span class="n">command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dotnet"</span>
+<span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"test"</span><span class="p">,</span><span class="w"> </span><span class="s2">"src/Orders.Api.Tests"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--no-build"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--filter"</span><span class="p">,</span><span class="w"> </span><span class="s2">"TestCategory=Smoke"</span><span class="p">]</span>
+
+<span class="k">[job.env]</span>
+<span class="w">  </span><span class="n">MSBUILDDISABLENODEREUSE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"1"</span>
+</code></pre></div>
+<p>The same workspace works with <code>ring run</code> and the VS Code extension: the tests run once the apps are healthy and stay
+<code>COMPLETED</code>/<code>FAILED</code> while the apps keep running.</p>
 <h2 id="environment-variables">Environment variables</h2>
 <p>Supported by <code>proc</code> and <code>dotnet</code> apps.</p>
 <div class="highlight"><pre><span></span><code><span class="k">[[proc]]</span>
