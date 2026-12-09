@@ -153,12 +153,12 @@ public static class RunProcess
                 if (FailureWords.IsMatch(line.Data))
                     using (tool.Logger.WithLogErrorScope())
                     {
-                        tool.Logger.LogWarning($"{ScopeLoggingExtensions.Red}{line.Data}");
+                        tool.Logger.LogWarning(line.Data);
                     }
                 else
                     using (tool.Logger.WithLogInfoScope())
                     {
-                        tool.Logger.LogInformation($"{ScopeLoggingExtensions.Gray}{line.Data}");
+                        tool.Logger.LogInformation(line.Data);
                     }
             }
 
