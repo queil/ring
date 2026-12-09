@@ -1,5 +1,11 @@
 # Release notes
 
+## 7.1.1
+
+* fix: app output lines containing `err`/`fail` inside a word (e.g. `Overriding`) are no longer shown as errors
+* fix: the last lines of a process's output were sometimes lost when it exited
+* fix: `--once` doesn't watch workspace files and fails immediately on an invalid workspace instead of retrying
+
 ## 7.1.0
 
 * add: `job` runnable - a process that runs once the other apps are healthy and is never restarted

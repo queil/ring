@@ -8,13 +8,15 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Configuration;
+using Infrastructure.Cli;
 using Logging;
 using Microsoft.Extensions.Logging;
 
-public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<Configurator> logger)
+public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<Configurator> logger, BaseOptions options)
     : IConfigurator, IDisposable
 {
     private static readonly object FswLock = new();
+    private readonly bool _once = options is ConsoleOptions { Once: true };
     private List<FileSystemWatcher> _currentWatchers = [];
     public ConfigSet Current { get; private set; } = ConfigSet.Empty;
     public event EventHandler<ConfigurationChangedArgs>? OnConfigurationChanged;
@@ -24,6 +26,7 @@ public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<
     public async Task LoadAsync(ConfiguratorPaths paths, CancellationToken token)
     {
         Current = await LoadConfiguration(paths, token) ?? Current;
+        if (_once) return;
         _currentWatchers =
         [
             .. from path in Current.AllPaths
@@ -113,6 +116,7 @@ public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<
             {
                 using var __ = logger.WithLogErrorScope();
                 logger.LogError("File not found: {FilePath} when loading workspace: {WorkspacePath}", fx.FileName, paths.WorkspacePath);
+                if (_once) return null;
                 await Task.Delay(5000, token);
             }
             catch (WorkspaceConfigException wx)
@@ -120,12 +124,14 @@ public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<
                 using var __ = logger.WithLogErrorScope();
                 logger.LogError("Unsupported runnable types in {WorkspacePath}:", wx.Path);
                 foreach (var problem in wx.Problems) logger.LogError("* {Problem}", problem);
+                if (_once) return null;
                 await Task.Delay(5000, token);
             }
             catch (Tomlyn.TomlException tx)
             {
                 using var __ = logger.WithLogErrorScope();
                 logger.LogError("Invalid workspace TOML: {Message}", tx.Message);
+                if (_once) return null;
                 await Task.Delay(5000, token);
             }
             catch (Exception ex)
@@ -133,6 +139,7 @@ public sealed class Configurator(IConfigurationTreeReader configReader, ILogger<
                 using var __ = logger.WithLogErrorScope();
                 logger.LogError(ex, "Workspace loading failed: '{WorkspacePath}'",
                     paths.WorkspacePath);
+                if (_once) return null;
                 await Task.Delay(5000, token);
             }
         }
