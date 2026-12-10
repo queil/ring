@@ -7,8 +7,11 @@ using Protocol;
 
 public static class ScopeLoggingExtensions
 {
-    public const string Red = "\u001b[1;31m";
-    public const string Gray = "\u001b[38;5;8m";
+    private static readonly bool UseColours =
+        !Console.IsOutputRedirected && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
+
+    public static readonly string Red = UseColours ? "\u001b[1;31m" : "";
+    public static readonly string Gray = UseColours ? "\u001b[38;5;8m" : "";
 
     internal static Scope ToScope(this IRunnable r) => new() { [Scope.UniqueIdKey] = r.UniqueId };
 
