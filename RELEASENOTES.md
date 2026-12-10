@@ -1,11 +1,14 @@
 # Release notes
 
+## 7.1.2
+
+* fix: app output is shown in the normal terminal colour instead of gray, and no ANSI colour codes are written when output is redirected (CI, pipes) or `NO_COLOR` is set
+
 ## 7.1.1
 
 * fix: app output lines containing `err`/`fail` inside a word (e.g. `Overriding`) are no longer shown as errors
 * fix: the last lines of a process's output were sometimes lost when it exited
 * fix: `--once` doesn't watch workspace files and fails immediately on an invalid workspace instead of retrying
-* fix: app output is shown in the normal terminal colour instead of gray, and no ANSI colour codes are written when output is redirected (CI, pipes) or `NO_COLOR` is set
 
 ## 7.1.0
 
